@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CycleMotion</title>
+  <style>
+    :root {
+      --primary: #1e3c72;
+      --primary-dark: #0f2550;
+      --accent: #f1c40f;
+      --accent-hover: #ffd700;
+      --danger: #e74c3c;
+      --success: #2ecc71;
+      --text-light: #f0f4ff;
+      --card-bg: rgba(255,255,255,0.08);
+      --angle-color: #00ffcc;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(135deg, var(--primary), #2a5298, #3b6ea5);
+      color: var(--text-light);
+      min-height: 100vh;
+      background-attachment: fixed;
+    }
+    .hidden { display: none !important; }
+
+    /* SPLASH SCREEN */
+    #splash {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+    #splash.fade-out {
+      opacity: 0;
+      transform: scale(1.06);
+      pointer-events: none;
+    }
+    .splash-title {
+      font-size: 6rem;
+      font-weight: 900;
+      color: var(--accent);
+      text-shadow: 0 0 40px rgba(241,196,15,0.8), 0 0 80px rgba(241,196,15,0.4);
+      margin-bottom: 1.5rem;
+      animation: pulse 3s infinite;
+    }
+    .splash-subtitle {
+      font-size: 1.9rem;
+      opacity: 0.9;
+      text-align: center;
+      max-width: 90%;
+      margin-bottom: 4.5rem;
+      line-height: 1.4;
+    }
+    .btn-play {
+      padding: 1.6rem 6.5rem;
+      font-size: 2.8rem;
+      font-weight: bold;
+      background: linear-gradient(45deg, var(--accent), #ffeb3b);
+      color: #1e2a44;
+      border: none;
+      border-radius: 100px;
+      cursor: pointer;
+      box-shadow: 0 15px 50px rgba(241,196,15,0.6);
+      transition: all 0.3s;
+    }
+    .btn-play:hover {
+      transform: translateY(-6px) scale(1.08);
+      box-shadow: 0 25px 70px rgba(241,196,15,0.8);
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    /* Style aplikasi utama (sama persis) */
+    header { text-align:center; padding:2rem 1rem 1.2rem; }
+    header h1 { font-size:2.5rem; margin-bottom:0.4rem; }
+    .container { max-width:960px; margin:0 auto; padding:0 1.5rem 3rem; }
+    .card {
+      background:var(--card-bg); backdrop-filter:blur(8px);
+      border:1px solid rgba(255,255,255,0.1); border-radius:16px;
+      padding:1.8rem; margin-bottom:1.8rem; box-shadow:0 8px 32px rgba(0,0,0,0.25);
+    }
+    .card h3 { color:var(--accent); margin-bottom:1.2rem; }
+    input, select {
+      width:100%; padding:0.9rem; border:none; border-radius:10px;
+      background:rgba(255,255,255,0.13); color:white; font-size:1.05rem;
+    }
+    input:focus, select:focus { outline:none; background:rgba(255,255,255,0.22); box-shadow:0 0 0 3px rgba(241,196,15,0.3); }
+    .btn {
+      width:100%; padding:1rem; margin:0.8rem 0; border:none; border-radius:50px;
+      font-size:1.1rem; font-weight:bold; cursor:pointer; transition:all 0.3s;
+    }
+    .btn-primary { background:var(--accent); color:#1e2a44; }
+    .btn-primary:hover { background:var(--accent-hover); transform:translateY(-2px); }
+    .btn-back { background:#3498db; color:white; margin-top:1.5rem; }
+    .btn-back:hover { background:#2980b9; }
+    .result { margin-top:1.4rem; padding:1.2rem; background:rgba(0,0,0,0.2); border-radius:12px; line-height:1.7; font-size:1.1rem; }
+    .mode-select { display:flex; gap:1rem; justify-content:center; margin:2rem 0; flex-wrap:wrap; }
+    .mode-btn {
+      padding:1rem 2rem; font-size:1.2rem; border-radius:50px; cursor:pointer; transition:0.3s;
+      background:rgba(255,255,255,0.15); color:white; border:2px solid var(--accent);
+    }
+    .mode-btn.active, .mode-btn:hover { background:var(--accent); color:#1e2a44; }
+
+    /* GAME */
+    #game-area { text-align:center; }
+    .lives { font-size:1.8rem; margin:1rem 0; color:#ff6b6b; }
+    .score { font-size:1.6rem; color:var(--accent); margin:1rem 0; }
+    .question { font-size:1.3rem; margin:1.5rem 0; line-height:1.5; }
+    .options { display:grid; grid-template-columns:1fr 1fr; gap:1rem; max-width:500px; margin:2rem auto; }
+    .option-btn {
+      padding:1.2rem; font-size:1.15rem; border-radius:12px; cursor:pointer; transition:0.3s;
+      background:rgba(255,255,255,0.12); border:2px solid transparent;
+    }
+    .option-btn:hover { background:rgba(255,255,255,0.25); }
+    .option-btn.correct { background:var(--success); color:white; border-color:var(--success); }
+    .option-btn.wrong { background:var(--danger); color:white; border-color:var(--danger); }
+
+    /* VISUAL TAMAN */
+    .circle {
+      margin:2.5rem auto;
+      width:320px;
+      height:320px;
+      border-radius:50%;
+      border:5px dashed rgba(255,255,255,0.4);
+      position:relative;
+      background:radial-gradient(circle at 30% 30%, rgba(46,139,87,0.15), transparent 70%);
+      overflow: hidden;
+    }
+    .radius-full {
+      position: absolute;
+      width: 150px;
+      height: 2px;
+      background: rgba(0, 255, 204, 0.5);
+      transform-origin: left center;
+      top: 50%;
+      left: 50%;
+      pointer-events: none;
+    }
+    .radius-label {
+      position: absolute;
+      color: var(--angle-color);
+      font-size: 0.85rem;
+      font-weight: bold;
+      text-shadow: 1px 1px 3px black;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.4);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .distance-label {
+      position: absolute;
+      bottom: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(30, 60, 114, 0.85);
+      color: var(--accent);
+      font-size: 1.1rem;
+      font-weight: bold;
+      padding: 8px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+      white-space: nowrap;
+      z-index: 10;
+      border: 1px solid var(--accent);
+      text-align: center;
+    }
+    .angle-symbol {
+      position: absolute;
+      color: var(--angle-color);
+      font-weight: bold;
+      font-size: 1.4rem;
+      text-shadow: 1px 1px 3px black;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+    }
+    .angle-degree {
+      position: absolute;
+      color: var(--angle-color);
+      font-size: 0.9rem;
+      font-weight: normal;
+      text-shadow: 1px 1px 2px black;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .pohon {
+      position:absolute;
+      width:60px;
+      height:100px;
+      transform:translate(-50%,-50%);
+    }
+    .batang {
+      position:absolute;
+      bottom:0;
+      left:23px;
+      width:14px;
+      height:45px;
+      background:linear-gradient(#8b4513, #5c2f0d);
+      border-radius:6px 6px 0 0;
+    }
+    .daun-container {
+      position:absolute;
+      top:0;
+      left:0;
+      width:100%;
+      height:70%;
+    }
+    .daun {
+      position:absolute;
+      border-radius:50%;
+      background:radial-gradient(circle at 30% 30%, var(--daun-light), var(--daun-dark) 70%);
+      box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+    }
+    .palem-daun {
+      position:absolute;
+      width:8px;
+      height:90px;
+      background:linear-gradient(#006400, #228B22);
+      transform-origin: bottom;
+      border-radius: 50% 50% 0 0;
+    }
+
+    details { margin:1.2rem 0; }
+    details summary {
+      cursor:pointer; font-weight:bold; color:var(--accent); padding:0.6rem; background:rgba(255,255,255,0.1); border-radius:8px; list-style:none;
+    }
+    details summary::-webkit-details-marker { display:none; }
+    details[open] summary { background:var(--accent); color:#1e2a44; }
+    .explanation-content { padding:1rem; background:rgba(0,0,0,0.2); border-radius:10px; margin-top:0.5rem; line-height:1.6; }
+    #feedback b { color:var(--accent); }
+
+    @media (max-width:500px) {
+      .splash-title { font-size: 4.5rem; }
+      .btn-play { padding: 1.3rem 5rem; font-size: 2.4rem; }
+      .circle { width:260px; height:260px; }
+      .options { grid-template-columns:1fr; }
+      .mode-select { flex-direction:column; }
+      .distance-label { font-size:0.95rem; padding:6px 12px; bottom:10px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN (tanpa logo) -->
+<div id="splash">
+  <div class="splash-title">CycleMotion</div>
+  <div class="splash-subtitle">Petualangan Matematika Seru!<br>Hitung jarak antar pohon & tantang dirimu di mode kuis!</div>
+  <button class="btn-play" onclick="startApp()">PLAY!</button>
+</div>
+
+<!-- MAIN APP -->
+<div id="main-app" class="hidden">
+  <header>
+    <h1>🌳 CycleMotion</h1>
+    <p>Selamat bermain, Petualang!</p>
+  </header>
+  <div class="container">
+    <div id="mode-select" class="card">
+      <h3>Pilih Mode Bermain</h3>
+      <div class="mode-select">
+        <button class="mode-btn" onclick="startMode('normal')">Mode Perhitungan Jarak Antar Pohon</button>
+        <button class="mode-btn" onclick="startMode('game')">Mode Tantangan (Kuis Seru!)</button>
+      </div>
+    </div>
+
+    <!-- MODE NORMAL / SANTAI -->
+    <div id="normal-mode" class="hidden">
+      <div class="card">
+        <h3>📐 Rumus Penting</h3>
+        <ul style="line-height:1.8; padding-left:1.4rem;">
+          <li>Luas = π × r²</li>
+          <li>Keliling = 2 × π × r</li>
+          <li><strong>Panjang busur</strong> = (θ / 360°) × 2πr atau θ (radian) × r</li>
+          <li>Jarak antar pohon = Keliling ÷ Jumlah pohon = <strong>panjang busur</strong></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>🌳 Hitung Jarak Antar Pohon Ideal</h3>
+        <label>Jenis pohon yang ingin ditanam</label>
+        <select id="jenisPohon">
+          <option value="Pohon Mangga">Pohon Mangga (buah & teduh)</option>
+          <option value="Pohon Tabebuya">Pohon Tabebuya (bunga kuning/cerah)</option>
+          <option value="Pohon Kersen">Pohon Kersen (buah manis)</option>
+          <option value="Pohon Ketapang Kencana">Ketapang Kencana (daun hijau rimbun)</option>
+          <option value="Pohon Flamboyan">Pohon Flamboyan (merah menyala)</option>
+          <option value="Pohon Asam Jawa">Asam Jawa (rindu masa kecil)</option>
+          <option value="Pohon Bungur">Pohon Bungur (bunga ungu cantik)</option>
+          <option value="Pohon Palem Raja">Palem Raja (tropis elegan)</option>
+          <option value="Pohon Cemara Udang">Cemara Udang (mini & rapi)</option>
+          <option value="Pohon Pucuk Merah">Pucuk Merah (merah muda segar)</option>
+          <option value="Pohon Angsana">Angsana (daun lebat)</option>
+          <option value="Pohon Kiara Payung">Kiara Payung (payung raksasa)</option>
+          <option value="Pohon Kamboja">Kamboja (aroma harum)</option>
+          <option value="Pohon Jambu Air">Jambu Air (buah renyah)</option>
+          <option value="Pohon Jeruk">Pohon Jeruk (aroma segar)</option>
+          <option value="Pohon Apel Malang">Apel Malang (buah dingin)</option>
+          <option value="Pohon Sawo">Sawo (manis legit)</option>
+          <option value="Pohon Rambutan">Rambutan (bulu merah)</option>
+          <option value="Pohon Durian">Durian (raja buah)</option>
+          <option value="Pohon Alpukat">Alpukat (lembut creamy)</option>
+          <option value="Pohon Nangka">Nangka (buah besar)</option>
+          <option value="Pohon Sengon">Sengon (cepat tumbuh)</option>
+          <option value="Pohon Mahoni">Mahoni (kayu berkualitas)</option>
+          <option value="Pohon Trembesi">Trembesi / Ki Hujan (rindu teduh)</option>
+        </select>
+        <label>Jari-jari taman (m)</label>
+        <input type="number" id="radius" placeholder="Contoh: 12" min="1" step="0.1">
+        <label>Jumlah pohon yang ingin ditanam</label>
+        <input type="number" id="jumlahPohon" placeholder="Contoh: 20" min="3" step="1">
+        <button class="btn btn-primary" onclick="hitungJarakPohon()">HITUNG & LIHAT VISUAL</button>
+        <div class="result" id="hasilNormal"></div>
+      </div>
+      <div class="card">
+        <h3>🌲 Visualisasi Penataan Pohon</h3>
+        <div class="circle" id="tamanNormal"></div>
+      </div>
+      <button class="btn btn-back" onclick="backToModeSelect()">Kembali ke Pemilihan Mode</button>
+    </div>
+
+    <!-- MODE GAME -->
+    <div id="game-mode" class="hidden">
+      <div class="card" id="game-area">
+        <div class="lives">Nyawa: <span id="livesCount">5</span></div>
+        <div class="score">Skor: <span id="scoreCount">0</span> / 20</div>
+        <div class="question" id="questionText"></div>
+        <div class="options" id="optionsContainer"></div>
+        <div id="feedback" style="font-size:1.3rem; margin:1.5rem 0; min-height:4rem; line-height:1.6;"></div>
+        <button class="btn btn-primary hidden" id="nextBtn" onclick="nextQuestion()">Lanjut Soal →</button>
+        <button class="btn btn-primary hidden" id="restartBtn" onclick="restartGame()">Main Lagi!</button>
+        <button class="btn btn-back hidden" id="backAfterGame" onclick="backToModeSelect()">Kembali ke Pemilihan Mode</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// SPLASH → MAIN
+function startApp() {
+  const splash = document.getElementById('splash');
+  splash.classList.add('fade-out');
+  setTimeout(() => {
+    splash.style.display = 'none';
+    document.getElementById('main-app').classList.remove('hidden');
+  }, 900);
+}
+
+// MODE NAVIGATION
+function startMode(mode) {
+  document.getElementById('mode-select').classList.add('hidden');
+  document.getElementById('normal-mode').classList.toggle('hidden', mode !== 'normal');
+  document.getElementById('game-mode').classList.toggle('hidden', mode !== 'game');
+  if (mode === 'game') restartGame();
+}
+function backToModeSelect() {
+  document.getElementById('normal-mode').classList.add('hidden');
+  document.getElementById('game-mode').classList.add('hidden');
+  document.getElementById('mode-select').classList.remove('hidden');
+  document.getElementById('hasilNormal').innerHTML = "";
+  document.getElementById('tamanNormal').innerHTML = "";
+}
+
+// MODE NORMAL - HITUNG + VISUAL
+function hitungJarakPohon() {
+  const r = parseFloat(document.getElementById("radius").value);
+  const n = parseInt(document.getElementById("jumlahPohon").value);
+  const jenis = document.getElementById("jenisPohon").value;
+  const hasil = document.getElementById("hasilNormal");
+  if (isNaN(r) || isNaN(n) || r <= 0 || n < 3) {
+    hasil.innerHTML = "<span style='color:#ff6b6b'>Masukkan jari-jari > 0 dan jumlah pohon minimal 3!</span>";
+    return;
+  }
+  const pi = Math.PI;
+  const keliling = 2 * pi * r;
+  const jarak = keliling / n;
+  const luas = pi * r * r;
+  let saran = "";
+  if (jarak < 2) saran = "→ Rapat, cocok untuk pohon kecil/hias.";
+  else if (jarak > 6) saran = "→ Lebar, ideal pohon besar seperti Durian/Mangga.";
+  else saran = "→ Jarak sedang, pas untuk kebanyakan jenis.";
+  hasil.innerHTML = `
+    <b>Jenis pohon:</b> ${jenis}<br>
+    <b>Luas taman</b> ≈ ${luas.toFixed(2)} m²<br>
+    <b>Keliling taman</b> ≈ ${keliling.toFixed(2)} m<br><br>
+    <span style="font-size:1.6rem; color:var(--accent); font-weight:bold;">
+      Jarak antar pohon ≈ ${jarak.toFixed(2)} m
+    </span><br>
+    <small>(panjang busur lingkaran antar 2 pohon berurutan)</small><br><br>
+    <i>${saran}</i>
+    <hr style="border-color:rgba(255,255,255,0.25); margin:1.8rem 0;">
+    <details>
+      <summary>📏 Cara menghitung Luas lingkaran</summary>
+      <div class="explanation-content">
+        <b>Rumus:</b> Luas = π × r²<br><br>
+        <b>Langkah-langkah:</b><br>
+        1. Kuadratkan jari-jari: ${r} × ${r} = ${(r * r).toFixed(2)}<br>
+        2. Kalikan dengan π: ${(r * r).toFixed(2)} × ${pi.toFixed(4)} ≈ <b>${luas.toFixed(2)}</b> m²<br><br>
+        <small>Hasil luas taman kamu: <b>${luas.toFixed(2)} m²</b></small>
+      </div>
+    </details>
+    <details>
+      <summary>🔄 Cara menghitung Keliling lingkaran</summary>
+      <div class="explanation-content">
+        <b>Rumus:</b> Keliling = 2 × π × r<br><br>
+        <b>Langkah-langkah:</b><br>
+        1. Hitung 2 × π: 2 × ${pi.toFixed(4)} ≈ ${(2 * pi).toFixed(4)}<br>
+        2. Kalikan dengan jari-jari: ${(2 * pi).toFixed(4)} × ${r} ≈ <b>${keliling.toFixed(2)}</b> m<br><br>
+        <small>Hasil keliling taman kamu: <b>${keliling.toFixed(2)} m</b></small>
+      </div>
+    </details>
+    <details>
+      <summary>🌳 Cara menghitung Jarak antar pohon</summary>
+      <div class="explanation-content">
+        <b>Rumus:</b> Jarak = Keliling ÷ Jumlah pohon<br><br>
+        <b>Langkah-langkah:</b><br>
+        1. Ambil nilai keliling: ${keliling.toFixed(2)} m<br>
+        2. Bagi dengan jumlah pohon: ${keliling.toFixed(2)} ÷ ${n} ≈ <b>${jarak.toFixed(2)}</b> m<br><br>
+        <small>Ini adalah <b>panjang busur</b> rata-rata antar pohon jika ditata melingkar sempurna di pinggir taman.</small>
+      </div>
+    </details>
+  `;
+  tampilkanPohon(n, "tamanNormal", jenis, jarak);
+}
+
+function tampilkanPohon(jumlah, containerId, jenisPohon, jarakMeter) {
+  const taman = document.getElementById(containerId);
+  taman.innerHTML = "";
+  let daunLight = "#32CD32", daunDark = "#228B22";
+  let bentuk = "bulat";
+  let punyaBuah = false, buahColor = "red";
+  let punyaBunga = false, bungaColor = "orange";
+  let isPalem = false;
+  const lower = jenisPohon.toLowerCase();
+  if (lower.includes("rambutan")) { daunLight = "#7CFC00"; daunDark = "#32CD32"; bentuk = "rambut"; punyaBuah = true; buahColor = "#FF0000"; }
+  else if (lower.includes("durian")) { daunLight = "#556B2F"; daunDark = "#2F4F4F"; bentuk = "runcing"; punyaBuah = true; buahColor = "#FFD700"; }
+  else if (lower.includes("mangga")) { daunLight = "#228B22"; daunDark = "#006400"; bentuk = "lonjong"; punyaBuah = true; buahColor = "#FF8C00"; }
+  else if (lower.includes("palem") || lower.includes("cemara")) { isPalem = true; daunLight = "#006400"; daunDark = "#004d00"; }
+  else if (lower.includes("flamboyan")) { daunLight = "#90EE90"; daunDark = "#228B22"; punyaBunga = true; bungaColor = "#FF4500"; }
+  else if (lower.includes("tabebuya")) { daunLight = "#98FB98"; daunDark = "#32CD32"; punyaBunga = true; bungaColor = "#FFD700"; }
+  else if (lower.includes("pucuk merah")) { daunLight = "#FF6347"; daunDark = "#DC143C"; bentuk = "merah"; }
+  else if (lower.includes("ketapang") || lower.includes("kiara")) { bentuk = "payung"; }
+  const R = 150;
+  const radiusMeter = parseFloat(document.getElementById("radius").value) || 10;
+  for (let i = 0; i < jumlah; i++) {
+    const sudutDeg = (360 * i) / jumlah;
+    const sudutRad = (2 * Math.PI * i) / jumlah;
+    const radiusLine = document.createElement('div');
+    radiusLine.className = 'radius-full';
+    radiusLine.style.transform = `rotate(${sudutDeg}deg)`;
+    taman.appendChild(radiusLine);
+    const x = R + R * Math.cos(sudutRad);
+    const y = R + R * Math.sin(sudutRad);
+    const pohon = document.createElement("div");
+    pohon.className = "pohon";
+    pohon.style.left = `${x}px`;
+    pohon.style.top = `${y}px`;
+    let daunHTML = "";
+    let tambahan = "";
+    if (isPalem) {
+      for (let j = 0; j < 8; j++) {
+        const rot = j * 45 + (Math.random()*30 - 15);
+        daunHTML += `<div class="palem-daun" style="transform: rotate(${rot}deg); top: -50px; left: 19px;"></div>`;
+      }
+    } else {
+      if (bentuk === "bulat" || bentuk === "payung") {
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:70px;height:70px;top:-10px;left:-5px;"></div>`;
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:60px;height:60px;top:10px;left:10px;"></div>`;
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:65px;height:65px;top:5px;left:25px;"></div>`;
+      } else if (bentuk === "lonjong") {
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:45px;height:80px;top:-15px;left:8px;border-radius:50% 50% 40% 40%;"></div>`;
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:40px;height:70px;top:5px;left:25px;border-radius:50% 50% 30% 30%;"></div>`;
+      } else if (bentuk === "runcing") {
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:60px;height:60px;top:-10px;left:0;clip-path:polygon(50% 0%,0% 100%,100% 100%);"></div>`;
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:50px;height:50px;top:15px;left:15px;clip-path:polygon(50% 0%,0% 100%,100% 100%);"></div>`;
+      } else if (bentuk === "rambut") {
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:65px;height:65px;top:-5px;left:0;border-radius:40% 60% 50% 50%;"></div>`;
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:55px;height:55px;top:20px;left:20px;border-radius:60% 40% 50% 50%;"></div>`;
+      } else if (bentuk === "merah") {
+        daunHTML += `<div class="daun" style="--daun-light:${daunLight};--daun-dark:${daunDark};width:70px;height:70px;top:-10px;left:-5px;"></div>`;
+      }
+      if (punyaBuah) {
+        for (let b = 0; b < 5; b++) {
+          const bx = 10 + Math.random()*40;
+          const by = 20 + Math.random()*40;
+          tambahan += `<div class="buah" style="width:14px;height:14px;background:${buahColor};top:${by}px;left:${bx}px;"></div>`;
+        }
+      }
+      if (punyaBunga) {
+        for (let f = 0; f < 6; f++) {
+          const fx = Math.random()*50;
+          const fy = Math.random()*40;
+          tambahan += `<div class="bunga" style="--bunga-color:${bungaColor};width:16px;height:16px;top:${fy}px;left:${fx}px;"></div>`;
+        }
+      }
+    }
+    pohon.innerHTML = `<div class="daun-container">${daunHTML}</div><div class="batang"></div>${tambahan}`;
+    taman.appendChild(pohon);
+    if (i % Math.floor(jumlah / 5) === 0 || i === 0 || i === jumlah - 1) {
+      const label = document.createElement('div');
+      label.className = 'radius-label';
+      const labelDist = R * 0.82;
+      const lx = R + labelDist * Math.cos(sudutRad);
+      const ly = R + labelDist * Math.sin(sudutRad);
+      label.style.left = `${lx}px`;
+      label.style.top = `${ly}px`;
+      label.textContent = `${radiusMeter.toFixed(1)} m`;
+      taman.appendChild(label);
+    }
+  }
+  const centerLabel = document.createElement('div');
+  centerLabel.className = 'radius-label';
+  centerLabel.style.left = `${R}px`;
+  centerLabel.style.top = `${R}px`;
+  centerLabel.style.transform = 'translate(-50%, -50%)';
+  centerLabel.textContent = '0 m';
+  taman.appendChild(centerLabel);
+  if (jumlah >= 2) {
+    const sudutAlpha = 360 / jumlah;
+    const midAngle = sudutAlpha / 2;
+    const midAngleRad = midAngle * Math.PI / 180;
+    const labelX = R + 60 * Math.cos(midAngleRad);
+    const labelY = R + 60 * Math.sin(midAngleRad);
+    const alphaLabel = document.createElement('div');
+    alphaLabel.className = 'angle-symbol';
+    alphaLabel.textContent = 'α';
+    alphaLabel.style.left = `${labelX}px`;
+    alphaLabel.style.top = `${labelY}px`;
+    taman.appendChild(alphaLabel);
+    const degreeLabel = document.createElement('div');
+    degreeLabel.className = 'angle-degree';
+    degreeLabel.textContent = `${sudutAlpha.toFixed(1)}°`;
+    degreeLabel.style.left = `${labelX}px`;
+    degreeLabel.style.top = `${labelY + 25}px`;
+    taman.appendChild(degreeLabel);
+  }
+  const distanceLabel = document.createElement('div');
+  distanceLabel.className = 'distance-label';
+  distanceLabel.textContent = `Jarak antar pohon ≈ ${jarakMeter.toFixed(2)} m`;
+  taman.appendChild(distanceLabel);
+}
+
+// MODE GAME
+let lives = 5;
+let score = 0;
+let currentQuestion = 0;
+let questions = [];
+function generateQuestions() {
+  questions = [
+    { q: "Diameter taman 14 m. Berapakah jari-jarinya?", a: 7,
+      penjelasan: "Diameter = 2 × jari-jari<br>Jadi jari-jari = 14 ÷ 2 = <b>7 m</b>" },
+    { q: "Jari-jari 10 m (π=3.14). Berapakah luasnya?", a: 314,
+      penjelasan: "Luas = π × r² = 3.14 × 10 × 10 = <b>314 m²</b>" },
+    { q: "Keliling 44 cm (π=22/7). Jari-jarinya?", a: 7,
+      penjelasan: "r = Keliling ÷ (2π) = 44 ÷ (2 × 22/7) = 44 × 7/44 = <b>7 cm</b>" },
+  ];
+  questions.sort(() => Math.random() - 0.5);
+}
+function restartGame() {
+  lives = 5; score = 0; currentQuestion = 0;
+  document.getElementById('livesCount').textContent = lives;
+  document.getElementById('scoreCount').textContent = score;
+  document.getElementById('feedback').innerHTML = "";
+  document.getElementById('nextBtn').classList.add('hidden');
+  document.getElementById('restartBtn').classList.add('hidden');
+  document.getElementById('backAfterGame').classList.add('hidden');
+  generateQuestions();
+  showQuestion();
+}
+function showQuestion() {
+  if (currentQuestion >= questions.length || lives <= 0) {
+    endGame();
+    return;
+  }
+  const q = questions[currentQuestion];
+  document.getElementById('questionText').textContent = `${currentQuestion+1}. ${q.q}`;
+  document.getElementById('optionsContainer').innerHTML = "";
+  let options = [q.a];
+  while (options.length < 4) {
+    let wrong = q.a + Math.floor(Math.random() * 20 - 10);
+    if (wrong > 0 && !options.includes(wrong)) options.push(wrong);
+  }
+  options.sort(() => Math.random() - 0.5);
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = Number.isInteger(opt) ? opt : opt.toFixed(1);
+    btn.onclick = () => checkAnswer(opt, q.a);
+    document.getElementById('optionsContainer').appendChild(btn);
+  });
+}
+function checkAnswer(selected, correct) {
+  document.querySelectorAll('.option-btn').forEach(btn => {
+    btn.disabled = true;
+    const val = parseFloat(btn.textContent);
+    if (val === correct) btn.classList.add('correct');
+    if (val === selected && val !== correct) btn.classList.add('wrong');
+  });
+  const feedback = document.getElementById('feedback');
+  const penjelasan = questions[currentQuestion].penjelasan;
+  if (selected === correct) {
+    feedback.innerHTML = `Benar sekali! 🎉<br><br><b>Cara pengerjaan:</b><br>${penjelasan}`;
+    feedback.style.color = "var(--success)";
+    score++;
+    document.getElementById('scoreCount').textContent = score;
+  } else {
+    feedback.innerHTML = `Salah! Jawaban benar: ${Number.isInteger(correct) ? correct : correct.toFixed(1)}<br><br><b>Cara pengerjaan:</b><br>${penjelasan}`;
+    feedback.style.color = "var(--danger)";
+    lives--;
+    document.getElementById('livesCount').textContent = lives;
+  }
+  document.getElementById('nextBtn').classList.remove('hidden');
+}
+function nextQuestion() {
+  currentQuestion++;
+  document.getElementById('feedback').innerHTML = "";
+  document.getElementById('nextBtn').classList.add('hidden');
+  showQuestion();
+}
+function endGame() {
+  const feedback = document.getElementById('feedback');
+  feedback.innerHTML = lives <= 0
+    ? `Game Over! Nyawa habis.<br>Skor akhir: <b>${score} / 20</b>`
+    : `Selamat! Kamu menyelesaikan semua soal.<br>Skor akhir: <b>${score} / 20</b>`;
+  feedback.style.color = lives <= 0 ? "var(--danger)" : "var(--success)";
+  document.getElementById('nextBtn').classList.add('hidden');
+  document.getElementById('restartBtn').classList.remove('hidden');
+  document.getElementById('backAfterGame').classList.remove('hidden');
+}
+</script>
+</body>
+</html>
